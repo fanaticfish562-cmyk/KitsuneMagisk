@@ -1,4 +1,4 @@
-**this is not a fork, it's just so that i can get pre-built apk. also the actions yml is AI-generated so do what you will with it**
+**this is not a fork, it's just so that i can get pre-built. also the actions yml is AI-generated so do what you will with it**
 
 (it doesn't even work [![Magisk Release](https://github.com/fanaticfish562-cmyk/KitsuneMagisk/actions/workflows/release.yml/badge.svg)](https://github.com/fanaticfish562-cmyk/KitsuneMagisk/actions/workflows/release.yml))
 
