@@ -44,30 +44,24 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup
 
+      # avd_test.sh -> build.py avd_patch needs out/app-debug.apk, so the
+      # debug build must run in addition to the release build.
       - name: Build release
         run: ./build.py -vr all
+
+      - name: Build debug
+        run: ./build.py -v all
 
       - name: Stop Gradle daemon
         run: ./gradlew --stop
 
-      - name: Stage release files
-        run: |
-          mkdir -p release
-          find out -maxdepth 2 -type f \( -name '*.apk' -o -name '*.zip' \) -exec cp -v {} release/ \;
-          # Give the manager APK a descriptive name
-          if [ -f release/app-release.apk ]; then
-            mv release/app-release.apk "release/KitsuneMask-${{ steps.meta.outputs.tag }}.apk"
-          fi
-          cd release
-          sha256sum * > SHA256SUMS.txt
-          echo "--- staged files ---"
-          ls -la
-
+      # Upload the full out/ tree (both app-release.apk and app-debug.apk),
+      # matching the original CI so the test job gets what it needs.
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.sha }}
-          path: release
+          path: out
           compression-level: 9
 
       - name: Upload mapping and native debug symbols
@@ -133,7 +127,29 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ${{ github.sha }}
-          path: release
+          path: out
+
+      - name: Stage release files
+        run: |
+          mkdir -p release
+          # Pull only user-facing release artefacts from out/ — exclude any
+          # debug APK (app-debug.apk, *-debug*.apk) and mapping intermediates.
+          find out -maxdepth 2 -type f \
+              ! -name '*debug*' \
+              \( -name '*.apk' -o -name '*.zip' \) \
+              -exec cp -v {} release/ \;
+          # Give the manager APK a descriptive name
+          if [ -f release/app-release.apk ]; then
+            mv release/app-release.apk "release/KitsuneMask-${{ needs.build.outputs.tag }}.apk"
+          fi
+          if [ -z "$(ls -A release)" ]; then
+            echo "::error::No release artifacts found in out/"
+            exit 1
+          fi
+          cd release
+          sha256sum * > SHA256SUMS.txt
+          echo "--- staged files ---"
+          ls -la
 
       - name: Create release
         uses: softprops/action-gh-release@v2
